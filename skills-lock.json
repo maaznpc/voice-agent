@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "advise-project-approach": {
+      "commit": "699110d5eba2e091eb243d742f83786eff35a95e",
+      "computedHash": "8286e3fdce0dc8f22dbb5b64c5cd893adcdbaa15ad99f72a0a6f10d7adc73a73",
+      "skillPath": "skills/advise-project-approach/SKILL.md",
+      "source": "AaravKashyap12/advise-project-approach",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Hey Kali</string>
+    <string name="listening_channel_name">Wake word detection</string>
+    <string name="listening_notification">Listening locally for “Hey Kali”</string>
+    <string name="microphone_permission_missing">Microphone permission is missing</string>
+    <string name="microphone_unavailable">Microphone is unavailable</string>
+    <string name="wake_word_detected">Wake word detected locally</string>
+    <string name="model_missing">Listening shell active; Vosk model could not be loaded</string>
+</resources>
