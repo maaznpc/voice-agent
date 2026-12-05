@@ -11,7 +11,7 @@ class VoskWakeWordDetector(
     private val model: Model,
     sampleRateHz: Int = 16_000,
     private val wakePhrase: String = "hey kali",
-    private val requiredConsecutiveHits: Int = 1,
+    private val requiredConsecutiveHits: Int = 2,
     private val cooldownFrames: Int = 40
 ) : WakeWordDetector, AutoCloseable {
     private val recognizer = Recognizer(model, sampleRateHz.toFloat(), GRAMMAR)
@@ -55,7 +55,7 @@ class VoskWakeWordDetector(
     }
 
     private fun String.extractText(): String {
-        val match = Regex("\\\"(?:text|partial)\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"").find(this)
+        val match = Regex("\\"(?:text|partial)\\"\\s*:\\s*\\"([^\\"]*)\\"").find(this)
         return match?.groupValues?.getOrNull(1).orEmpty()
     }
 
