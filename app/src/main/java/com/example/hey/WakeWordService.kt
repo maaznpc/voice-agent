@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -53,9 +54,7 @@ class WakeWordService : Service() {
         }
 
         val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBuffer <= 0) {
             updateNotification(getString(R.string.microphone_unavailable))
@@ -65,11 +64,8 @@ class WakeWordService : Service() {
 
         val bufferSize = maxOf(minBuffer, FRAME_SAMPLES * BYTES_PER_SAMPLE * 2)
         audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
+            MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize
         )
         if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
             updateNotification(getString(R.string.microphone_unavailable))
@@ -92,8 +88,9 @@ class WakeWordService : Service() {
             while (isCapturing) {
                 val count = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
                 if (count > 0 && detector.acceptPcm16(frame.copyOf(count), SAMPLE_RATE)) {
-                    updateNotification(getString(R.string.wake_word_detected))
                     detector.reset()
+                    onWakeWordDetected()
+                    break
                 }
             }
         } catch (_: IllegalStateException) {
@@ -103,15 +100,60 @@ class WakeWordService : Service() {
         }
     }
 
+    private fun onWakeWordDetected() {
+        stopLocalCapture()
+        updateNotification(getString(R.string.wake_word_detected))
+
+        try {
+            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+            val wakeLock = pm.newWakeLock(
+                android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                    android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "hey-kali:wake"
+            )
+            wakeLock.acquire(10_000)
+        } catch (_: Exception) { }
+
+        try {
+            val intent = Intent(this, TriggerActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            showOpenChatGptNotification()
+        }
+
+        // Stop after detection; returning to this app and tapping Start listening starts a fresh service.
+        stopSelf()
+    }
+
+    private fun showOpenChatGptNotification() {
+        val trigger = Intent(this, TriggerActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this, 0, trigger,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText("Hey Kali heard — tap to open ChatGPT Voice")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(WAKE_NOTIFICATION_ID, notification)
+    }
+
     private fun stopLocalCapture() {
         isCapturing = false
         captureThread?.interrupt()
         captureThread = null
         audioRecord?.release()
         audioRecord = null
-        detector.reset()
+        runCatching { detector.reset() }
         closeableDetector?.close()
         closeableDetector = null
+        detector = PlaceholderWakeWordDetector()
     }
 
     private fun createChannel() {
@@ -137,6 +179,7 @@ class WakeWordService : Service() {
     companion object {
         private const val CHANNEL_ID = "wake_word_detection"
         private const val NOTIFICATION_ID = 1001
+        private const val WAKE_NOTIFICATION_ID = 1002
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 1_280
         private const val BYTES_PER_SAMPLE = 2
