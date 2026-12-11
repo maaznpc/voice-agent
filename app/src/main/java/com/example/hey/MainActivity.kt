@@ -9,11 +9,22 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
-    private val requestCode = 42
     private lateinit var status: TextView
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val microphoneGranted = grants[Manifest.permission.RECORD_AUDIO] == true
+        if (microphoneGranted) {
+            startService()
+        } else {
+            status.text = "Microphone permission is required to listen locally."
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,24 +53,9 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            requestPermissions(missing.toTypedArray(), requestCode)
+            permissionLauncher.launch(missing.toTypedArray())
         } else {
             startService()
-        }
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, results)
-        if (requestCode != this.requestCode) return
-
-        val microphoneGranted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (microphoneGranted) {
-            startService()
-        } else {
-            status.text = "Microphone permission is required to listen locally."
         }
     }
 

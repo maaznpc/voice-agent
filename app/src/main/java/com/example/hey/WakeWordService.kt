@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -92,7 +93,7 @@ class WakeWordService : Service() {
             while (isCapturing) {
                 val count = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
                 if (count > 0 && detector.acceptPcm16(frame.copyOf(count), SAMPLE_RATE)) {
-                    updateNotification(getString(R.string.wake_word_detected))
+                    onWakeWordDetected()
                     detector.reset()
                 }
             }
@@ -101,6 +102,35 @@ class WakeWordService : Service() {
         } finally {
             try { recorder.stop() } catch (_: IllegalStateException) { }
         }
+    }
+
+    private fun onWakeWordDetected() {
+        when (val action = WakeActionLauncher.launchWakeTarget(this)) {
+            is WakeActionLauncher.WakeAction.OpenedChatGpt ->
+                updateNotification(getString(R.string.opened_chatgpt))
+            is WakeActionLauncher.WakeAction.OpenedAssistant ->
+                updateNotification(getString(R.string.opened_assistant))
+            is WakeActionLauncher.WakeAction.TapToOpen ->
+                showTapToOpenNotification(action.launchIntent)
+            WakeActionLauncher.WakeAction.Unavailable ->
+                updateNotification(getString(R.string.wake_word_detected))
+        }
+    }
+
+    private fun showTapToOpenNotification(launchIntent: Intent) {
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.tap_to_open))
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .setContentIntent(pendingIntent)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, builder.build())
     }
 
     private fun stopLocalCapture() {

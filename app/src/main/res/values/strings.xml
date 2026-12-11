@@ -5,5 +5,8 @@
     <string name="microphone_permission_missing">Microphone permission is missing</string>
     <string name="microphone_unavailable">Microphone is unavailable</string>
     <string name="wake_word_detected">Wake word detected locally</string>
+    <string name="opened_chatgpt">Wake word detected — opening ChatGPT</string>
+    <string name="opened_assistant">Wake word detected — opening your voice assistant</string>
+    <string name="tap_to_open">Wake word detected — tap to open</string>
     <string name="model_missing">Listening shell active; Vosk model could not be loaded</string>
 </resources>
