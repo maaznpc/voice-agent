@@ -54,9 +54,7 @@ class WakeWordService : Service() {
         }
 
         val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBuffer <= 0) {
             updateNotification(getString(R.string.microphone_unavailable))
@@ -66,11 +64,8 @@ class WakeWordService : Service() {
 
         val bufferSize = maxOf(minBuffer, FRAME_SAMPLES * BYTES_PER_SAMPLE * 2)
         audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
+            MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize
         )
         if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
             updateNotification(getString(R.string.microphone_unavailable))
@@ -93,8 +88,8 @@ class WakeWordService : Service() {
             while (isCapturing) {
                 val count = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
                 if (count > 0 && detector.acceptPcm16(frame.copyOf(count), SAMPLE_RATE)) {
-                    onWakeWordDetected()
                     detector.reset()
+                    onWakeWordDetected()
                 }
             }
         } catch (_: IllegalStateException) {
@@ -128,9 +123,10 @@ class WakeWordService : Service() {
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.tap_to_open))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, builder.build())
+        getSystemService(NotificationManager::class.java).notify(WAKE_NOTIFICATION_ID, builder.build())
     }
 
     private fun stopLocalCapture() {
@@ -139,7 +135,7 @@ class WakeWordService : Service() {
         captureThread = null
         audioRecord?.release()
         audioRecord = null
-        detector.reset()
+        runCatching { detector.reset() }
         closeableDetector?.close()
         closeableDetector = null
     }
@@ -167,6 +163,7 @@ class WakeWordService : Service() {
     companion object {
         private const val CHANNEL_ID = "wake_word_detection"
         private const val NOTIFICATION_ID = 1001
+        private const val WAKE_NOTIFICATION_ID = 1002
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 1_280
         private const val BYTES_PER_SAMPLE = 2
